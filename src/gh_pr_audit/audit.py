@@ -2,9 +2,20 @@
 
 import argparse
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+
+
+_TOKEN_RE = re.compile(r"(?i)\b(?:gho_|ghp_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_]+")
+_URL_TOKEN_RE = re.compile(r"(?i)x-access-token:[^@/\s]+@")
+
+
+def redact(text):
+    """Redact common GitHub tokens and token-bearing URL userinfo."""
+    text = _TOKEN_RE.sub("[REDACTED]", text)
+    return _URL_TOKEN_RE.sub("x-access-token:[REDACTED]@", text)
 
 
 @dataclass(frozen=True)
@@ -97,7 +108,7 @@ def format_report(prs, stale, days=30, now=None):
 def _default_runner(args):
     result = subprocess.run(["gh", *args], capture_output=True, text=True)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or f"gh exited {result.returncode}")
+        raise RuntimeError(redact(result.stderr.strip()) or f"gh exited {result.returncode}")
     return result.stdout
 
 
